@@ -1,0 +1,13 @@
+[out:json][timeout:600][maxsize:1500000000];
+area["ISO3166-1"="COUNTRY"][admin_level=2]->.land;
+rel(area.land)[type=enforcement]->.r;
+.r out body;
+(node(area.land)[highway=speed_camera]; node(r.r);)->.c;
+.c out body;
+way(r.r:"section")->.s;
+(
+  .s;
+  way(around.c:400)[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$"];
+  way(around.c:20)[highway~"^(residential|living_street)$"];
+);
+out tags geom;

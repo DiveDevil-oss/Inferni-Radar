@@ -1,0 +1,11 @@
+tools/raw/
+build/
+.gradle/
+.kotlin/
+local.properties
+*.apk
+*.jks
+keystore.properties
+CLAUDE.local.md
+.claude/
+__pycache__/
