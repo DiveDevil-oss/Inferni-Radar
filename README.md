@@ -1,5 +1,7 @@
 # Inferni Radar
 
+Version: 0.4.0
+
 **A free, open-source speed camera warning app for Android. No account, no adverts, no tracking.**
 
 [![Discord](https://img.shields.io/badge/Discord-Join%20Inferni-5865F2?logo=discord&logoColor=white)](https://discord.gg/WW8snzSW68)
