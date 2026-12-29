@@ -3,6 +3,7 @@
 ## Next (not released)
 
 - Menu, Security: a tracker watch that warns if an AirTag, SmartTag, Tile or Google tag seems to be following you, and a warning if you join Wi-Fi with no password while it is on.
+- Front screen switches for cameras, Bluetooth and Wi-Fi. Bluetooth and Wi-Fi show as dots: nearer the middle means a stronger signal, the direction is not known.
 - Free Wi-Fi near you, shops near you with a search for their discount codes, and Find my car.
 
 ## 0.5.0

@@ -26,6 +26,10 @@ class HudView(context: Context) : View(context) {
     var active = false
         set(v) { field = v; if (v) invalidate() }
 
+    /** The Cameras switch. A camera being warned about shows even when it is off. */
+    var cameras = true
+        set(v) { field = v; invalidate() }
+
     private val d = resources.displayMetrics.density
     private val bold = resources.getFont(R.font.atkinson_bold)
     private val regular = resources.getFont(R.font.atkinson_regular)
@@ -182,10 +186,13 @@ class HudView(context: Context) : View(context) {
             val main = Hub.picture?.threat?.camera
             for (cam in Hub.near) {
                 val q = place(cam.lat, cam.lon)
-                if (hypot(q.x - cx, q.y - cy) > r) continue
+                if (hypot(q.x - cx, q.y - cy) > r || (!cameras && cam !== main)) continue
                 blip(c, q.x, q.y, cam === main, now)
             }
         }
+        if (Nearby.showWifi) for (n in Nearby.wifi.sortedByDescending { it.rssi }.take(40)) dot(c, cx, cy, r, n, if (n.marked) 0xffffb020.toInt() else 0xff4ade80.toInt())
+        val devices = if (Nearby.showBluetooth) Nearby.bluetooth() else emptyList()
+        for (n in devices.sortedWith(compareByDescending<Heard> { it.marked }.thenByDescending { it.rssi }).take(40)) dot(c, cx, cy, r, n, if (n.marked) 0xffff3b4e.toInt() else 0xffc084fc.toInt())
         c.restore()
         // car
         p.style = Paint.Style.FILL; p.color = TEXT
@@ -197,9 +204,23 @@ class HudView(context: Context) : View(context) {
         c.drawCircle(cx, cy, r, p)
         p.style = Paint.Style.FILL
         if (!small && Hub.gpsOk) text(c, distanceText(range / 2, Hub.metric), cx + 6 * d, cy - r / 2 - 5 * d, 13 * d, DIM, bold)
+        if (!small && (Nearby.showBluetooth || Nearby.showWifi)) {
+            val counts = listOfNotNull(if (Nearby.showBluetooth) "${devices.size} Bluetooth" else null,
+                if (Nearby.showWifi) "${Nearby.wifi.size} Wi-Fi" else null).joinToString(", ")
+            text(c, counts, cx, cy + r * .72f, 16 * d, TEXT, bold, Paint.Align.CENTER, r * 1.3f)
+            text(c, "near or far only, not direction", cx, cy + r * .84f, 12 * d, DIM, regular, Paint.Align.CENTER, r * 1.1f)
+        }
         if (!Hub.gpsOk && !small) {
             text(c, if (Hub.running) "FINDING GPS" else "RADAR OFF", cx, cy + r * .45f, 24 * d, TEXT, bold, Paint.Align.CENTER, r * 1.5f)
         }
+    }
+
+    /** Stronger signal, nearer the middle. The angle is made up from the address, only to keep dots apart. */
+    private fun dot(c: Canvas, cx: Float, cy: Float, r: Float, n: Heard, color: Int) {
+        val far = r * ((-n.rssi - 35) / 60f).coerceIn(.18f, .95f)
+        val a = (n.id.hashCode() and 0x7fffffff) % 360 * PI / 180
+        p.style = Paint.Style.FILL; p.color = color
+        c.drawCircle(cx + (cos(a) * far).toFloat(), cy + (sin(a) * far).toFloat(), (if (n.marked) 7 else 5) * d, p)
     }
 
     private fun blip(c: Canvas, x: Float, y: Float, main: Boolean, now: Long) {

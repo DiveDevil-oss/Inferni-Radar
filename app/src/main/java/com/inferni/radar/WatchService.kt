@@ -10,6 +10,7 @@ import android.app.Service
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanFilter
+import android.bluetooth.le.ScanRecord
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
@@ -32,6 +33,21 @@ import android.os.ParcelUuid
 import android.os.SystemClock
 import android.util.Log
 
+private fun uuid(short: String) = ParcelUuid.fromString("0000$short-0000-1000-8000-00805f9b34fb")
+private const val APPLE = 0x004C
+private val SAMSUNG = uuid("fd5a")
+private val TILE = uuid("feed")
+private val GOOGLE = uuid("feaa")
+
+/** Which kind of tracker is calling, away from its owner. Null for anything else. */
+fun tagOf(data: ScanRecord) = when {
+    data.getManufacturerSpecificData(APPLE)?.let { appleTag(it) } == true -> Tag.APPLE
+    data.getServiceData(SAMSUNG) != null -> Tag.SAMSUNG
+    data.serviceUuids?.contains(TILE) == true -> Tag.TILE
+    data.getServiceData(GOOGLE)?.firstOrNull() == 0x41.toByte() -> Tag.GOOGLE
+    else -> null
+}
+
 /** Listens for trackers moving with the phone, and warns about Wi-Fi with no password. */
 @SuppressLint("MissingPermission")
 class WatchService : Service() {
@@ -50,12 +66,6 @@ class WatchService : Service() {
         /** Notifications are nice to have. The rest the watch can't do without. */
         fun allowed(c: Context) = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.BLUETOOTH_SCAN)
             .all { c.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
-
-        private fun uuid(short: String) = ParcelUuid.fromString("0000$short-0000-1000-8000-00805f9b34fb")
-        private val APPLE = 0x004C
-        private val SAMSUNG = uuid("fd5a")
-        private val TILE = uuid("feed")
-        private val GOOGLE = uuid("feaa")
     }
 
     val follower = Follower()
@@ -147,13 +157,7 @@ class WatchService : Service() {
 
     private fun heard(r: ScanResult) {
         val data = r.scanRecord ?: return
-        val tag = when {
-            data.getManufacturerSpecificData(APPLE)?.let { appleTag(it) } == true -> Tag.APPLE
-            data.getServiceData(SAMSUNG) != null -> Tag.SAMSUNG
-            data.serviceUuids?.contains(TILE) == true -> Tag.TILE
-            data.getServiceData(GOOGLE)?.firstOrNull() == 0x41.toByte() -> Tag.GOOGLE
-            else -> return
-        }
+        val tag = tagOf(data) ?: return
         val id = r.device.address
         if (MyCameras(this).isMyTag(id)) return
         val here = fix ?: return

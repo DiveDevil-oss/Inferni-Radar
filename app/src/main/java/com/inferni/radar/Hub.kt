@@ -91,6 +91,10 @@ class MyCameras(context: Context) {
     fun isMyTag(id: String) = id in prefs.getStringSet("my_tags", emptySet())!!
     fun myTag(id: String) = prefs.edit().putStringSet("my_tags", prefs.getStringSet("my_tags", emptySet())!! + id).apply()
 
+    /** The front screen switches. */
+    fun shown(what: String) = prefs.getBoolean("show_$what", what == "cameras")
+    fun show(what: String, on: Boolean) = prefs.edit().putBoolean("show_$what", on).apply()
+
     var voice: Boolean
         get() = prefs.getBoolean("voice", true)
         set(v) = prefs.edit().putBoolean("voice", v).apply()

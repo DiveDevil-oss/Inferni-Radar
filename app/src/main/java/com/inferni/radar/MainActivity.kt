@@ -29,7 +29,7 @@ import android.widget.LinearLayout
 import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
-    private companion object { const val CAR = 2; const val BACKGROUND = 3 }
+    private companion object { const val CAR = 2; const val BACKGROUND = 3; const val RADIO = 4 }
 
     private lateinit var hud: HudView
     private lateinit var bar: LinearLayout
@@ -38,6 +38,8 @@ class MainActivity : Activity() {
     private lateinit var voiceButton: Button
     private lateinit var addButton: Button
     private var added: Camera? = null
+    private lateinit var switches: LinearLayout
+    private val toggles = mutableMapOf<String, Button>()
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -49,10 +51,14 @@ class MainActivity : Activity() {
         voiceButton = button("SOUND ON") { radar()?.let { it.toggleVoice(); labels() } }
         addButton = button("+ CAMERA") { addOrUndo() }
         button("MENU") { menu() }
+        switches = LinearLayout(this).apply { setPadding(dp(8), 0, dp(8), 0) }
+        for (what in listOf("cameras", "bluetooth", "wifi")) toggles[what] = button("", switches, 48) { flip(what) }
+        switchLabels()
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(getColor(R.color.hull))
             addView(hud, LinearLayout.LayoutParams(-1, 0, 1f))
+            addView(switches, LinearLayout.LayoutParams(-1, -2))
             addView(bar, LinearLayout.LayoutParams(-1, -2))
             setOnApplyWindowInsetsListener { v, i ->
                 val s = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
@@ -119,7 +125,7 @@ class MainActivity : Activity() {
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
-    private fun button(label: String, tap: () -> Unit) = Button(this, null, 0, 0).apply {
+    private fun button(label: String, into: LinearLayout = bar, height: Int = 60, tap: () -> Unit) = Button(this, null, 0, 0).apply {
         text = label
         gravity = Gravity.CENTER
         setPadding(dp(4), 0, dp(4), 0)
@@ -133,7 +139,7 @@ class MainActivity : Activity() {
         }
         background = RippleDrawable(ColorStateList.valueOf(0x665fd0ff), shape, null)
         setOnClickListener { tap() }
-        bar.addView(this, LinearLayout.LayoutParams(0, dp(60), 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
+        into.addView(this, LinearLayout.LayoutParams(0, dp(height), 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
     }
 
     private fun labels() {
@@ -143,6 +149,30 @@ class MainActivity : Activity() {
         voiceButton.text = if (RadarService.live?.mine?.voice != false) "SOUND ON" else "SOUND OFF"
         addButton.text = if (added != null) "UNDO" else "+ CAMERA"
     }
+
+    private fun flip(what: String) {
+        val prefs = MyCameras(this)
+        val on = !prefs.shown(what)
+        prefs.show(what, on)
+        if (on && what != "cameras") {
+            val needs = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION) +
+                if (what == "bluetooth") arrayOf(Manifest.permission.BLUETOOTH_SCAN) else emptyArray()
+            if (needs.any { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }) requestPermissions(needs, RADIO)
+        }
+        switchLabels()
+        listen()
+    }
+
+    private fun switchLabels() {
+        val prefs = MyCameras(this)
+        for ((what, b) in toggles) {
+            val on = prefs.shown(what)
+            b.text = (if (what == "wifi") "WI-FI" else what.uppercase()) + if (on) " ON" else " OFF"
+            b.setTextColor(if (on) 0xff5fd0ff.toInt() else 0xff9fb4bd.toInt())
+        }
+    }
+
+    private fun listen() = MyCameras(this).let { Nearby.set(this, it.shown("bluetooth"), it.shown("wifi")); hud.cameras = it.shown("cameras") }
 
     /** The running radar. If it was stopped, starts it again. */
     private fun radar(): RadarService? {
@@ -158,6 +188,7 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(code: Int, names: Array<out String>, results: IntArray) {
         if (names.isEmpty()) return
+        if (code == RADIO) return listen()
         if (code == CAR) { if (results[0] == PackageManager.PERMISSION_GRANTED) startWithCar(); return }
         if (code == BACKGROUND) return Hub.say(if (results[0] == PackageManager.PERMISSION_GRANTED) "Will start with the car" else "Start with car needs that setting")
         if (allowed()) RadarService.start(this)
@@ -319,10 +350,11 @@ class MainActivity : Activity() {
     override fun onPictureInPictureModeChanged(small: Boolean, config: Configuration) {
         super.onPictureInPictureModeChanged(small, config)
         bar.visibility = if (small) View.GONE else View.VISIBLE
+        switches.visibility = bar.visibility
         hud.small = small
     }
 
     override fun onResume() { super.onResume(); updating = false; floating() }
-    override fun onStart() { super.onStart(); hud.active = true; labels(); appUpdate(false) }
-    override fun onStop() { hud.active = false; super.onStop() }
+    override fun onStart() { super.onStart(); hud.active = true; labels(); listen(); appUpdate(false) }
+    override fun onStop() { hud.active = false; Nearby.stop(this); super.onStop() }
 }
