@@ -12,6 +12,9 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-feature android:name="android.hardware.location.gps" android:required="true" />
     <queries>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
@@ -34,6 +37,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".SecurityActivity" android:exported="false" />
+        <service android:name=".WatchService" android:exported="false" android:foregroundServiceType="location" />
         <receiver android:name=".InstallResult" android:exported="false" />
         <!-- Exported because Bluetooth is not the system itself. Only Android can send these two. -->
         <receiver android:name=".CarStart" android:exported="true">

@@ -82,6 +82,15 @@ class MyCameras(context: Context) {
         get() = prefs.getString("car", "")!!
         set(v) = prefs.edit().putString("car", v).apply()
 
+    /** Where the car was left, or null. */
+    val parked: Point?
+        get() = prefs.getString("parked", null)?.split(',')?.let { Point(it[0].toDouble(), it[1].toDouble()) }
+    fun park(lat: Double, lon: Double) = prefs.edit().putString("parked", "$lat,$lon").apply()
+
+    /** Trackers the owner said are theirs. */
+    fun isMyTag(id: String) = id in prefs.getStringSet("my_tags", emptySet())!!
+    fun myTag(id: String) = prefs.edit().putStringSet("my_tags", prefs.getStringSet("my_tags", emptySet())!! + id).apply()
+
     var voice: Boolean
         get() = prefs.getBoolean("voice", true)
         set(v) = prefs.edit().putBoolean("voice", v).apply()

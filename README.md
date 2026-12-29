@@ -27,6 +27,8 @@ It speaks up when a speed camera is close or on your route, and works out your a
 - Tells you when there is a new version, and installs it after your yes.
 - Add your own cameras, and mark mobile van spots.
 - Can start by itself when the phone connects to your car's Bluetooth. That needs location set to "Allow all the time".
+- Security screen: warns if a Bluetooth tracker seems to be following you, or if you join Wi-Fi with no password. It can miss trackers, and can't detect GPS trackers that use the mobile network.
+- Also there: free Wi-Fi near you, shops near you with a search for discount codes, and Find my car. "Shops near me" sends your position, to about 100 metres, to overpass-api.de; a shop you tap is searched on duckduckgo.com.
 
 ## Install
 
@@ -69,6 +71,8 @@ Your position is worked out and used on the phone. There are no accounts, advert
 | Weekly, or when you tap Update cameras | [Overpass](https://overpass-api.de) (OpenStreetMap) | Which countries' lists you need |
 | Once a day, or when you tap App update | GitHub | Nothing about you |
 | On Wi-Fi: the first time, then about monthly | GitHub | Nothing about you. It downloads the speed limits for the whole UK (about 15 MB) |
+| When you tap Shops near me | overpass-api.de | Your position, to about 100 metres |
+| When you tap a shop | duckduckgo.com, in your browser | The shop's name |
 
 ## Build it yourself
 

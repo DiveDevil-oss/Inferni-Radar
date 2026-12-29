@@ -71,7 +71,7 @@ class MainActivity : Activity() {
         .setMessage("This app warns about cameras on a public map. It can't sense radar or lasers, and it doesn't know about police vans or cameras missing from the map.\n\n" +
             "Always keep to the limit on the signs. Put the phone in a holder and don't touch it while driving.\n\n" +
             "Some countries ban camera warnings. The app turns them off where it knows that, but the law is yours to check.\n\n" +
-            "Your position stays on the phone. If you set a route, the place you type goes to your phone's place search, and the start and end go to a public route server.")
+            "Your position stays on the phone. If you set a route, the place you type goes to your phone's place search, and the start and end go to a public route server. Security, Shops near me, sends your position to about 100 metres to a public map server.")
         .setPositiveButton("I understand") { _, _ -> MyCameras(this).welcomed = true; begin() }.setCancelable(false).show()
 
     /** Offers a newer app. Never while driving. */
@@ -162,7 +162,7 @@ class MainActivity : Activity() {
         if (code == BACKGROUND) return Hub.say(if (results[0] == PackageManager.PERMISSION_GRANTED) "Will start with the car" else "Start with car needs that setting")
         if (allowed()) RadarService.start(this)
         else AlertDialog.Builder(this).setTitle("Location needed")
-            .setMessage("The radar can't warn you without your precise location. It stays on this phone unless you set a route.")
+            .setMessage("The radar can't warn you without your precise location. It stays on this phone unless you set a route or look for shops.")
             .setPositiveButton("Open settings") { _, _ ->
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
             }.setNegativeButton("Not now", null).show()
@@ -219,7 +219,7 @@ class MainActivity : Activity() {
     }
 
     private fun menu() {
-        val items = if (Hub.running) arrayOf("Demo drive", "My cameras", "Countries", "Update cameras", "App update", "About", "Turn radar off", "Start with car") else arrayOf("Demo drive", "My cameras", "Countries", "Update cameras", "App update", "About", "Turn radar on", "Start with car")
+        val items = if (Hub.running) arrayOf("Demo drive", "My cameras", "Countries", "Update cameras", "App update", "About", "Turn radar off", "Start with car", "Security") else arrayOf("Demo drive", "My cameras", "Countries", "Update cameras", "App update", "About", "Turn radar on", "Start with car", "Security")
         AlertDialog.Builder(this).setItems(items) { _, i ->
             when (i) {
                 0 -> if (allowed()) RadarService.start(this, RadarService.DEMO) else askPermission()
@@ -230,6 +230,7 @@ class MainActivity : Activity() {
                 5 -> about()
                 6 -> if (Hub.running) stopService(Intent(this, RadarService::class.java)) else radar()
                 7 -> startWithCar()
+                8 -> startActivity(Intent(this, SecurityActivity::class.java))
             }
         }.show()
     }

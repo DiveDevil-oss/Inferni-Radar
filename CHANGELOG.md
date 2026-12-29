@@ -1,5 +1,10 @@
 # Changes
 
+## Next (not released)
+
+- Menu, Security: a tracker watch that warns if an AirTag, SmartTag, Tile or Google tag seems to be following you, and a warning if you join Wi-Fi with no password while it is on.
+- Free Wi-Fi near you, shops near you with a search for their discount codes, and Find my car.
+
 ## 0.5.0
 
 - UK speed limits: the limit of the road you are on, where the map has one, and "slow down" on screen when you are over it. The app downloads the file once on Wi-Fi, renews it about monthly, and looks it up on the phone.
