@@ -1,6 +1,6 @@
 # Inferni Radar
 
-Version: 0.4.0
+Version: 0.5.0
 
 **A free, open-source speed camera warning app for Android. No account, no adverts, no tracking.**
 
@@ -18,6 +18,7 @@ It speaks up when a speed camera is close or on your route, and works out your a
 ## What it does
 
 - Warns by voice and on screen, with the limit and "slow down" when you are over it.
+- UK only: shows the limit of the road you are on, where the map has one, and "slow down" on screen when you are over it.
 - Average speed zones: your average so far, and the speed to stay under to bring it down.
 - Follows the bends of the road. Set a destination and it warns only for cameras on that route.
 - Small floating radar on top of your sat nav.
@@ -40,7 +41,7 @@ Try **Menu > Demo drive** first to see and hear it.
 ## Please read before you drive
 
 - **It only knows cameras that are on the map.** It can't sense radar or lasers, and it doesn't know about police vans. No warning does not mean no camera.
-- The limit shown is the camera's limit from the map. The signs on the road are what counts.
+- Limits come from the map: the camera's, the average zone's, or else the road's (UK). Many roads have none, some may be wrong or old, and temporary or variable limits are not known. The signs on the road are what counts.
 - Your average is worked out from GPS. It is not the police figure.
 - Set it up before you drive and keep the phone in a holder.
 - It has been tested with simulated drives on real roads, and only lightly on a real phone.
@@ -67,6 +68,7 @@ Your position is worked out and used on the phone. There are no accounts, advert
 | You set a route, or leave it | [OSRM](https://project-osrm.org) public route server | Start and end of the journey |
 | Weekly, or when you tap Update cameras | [Overpass](https://overpass-api.de) (OpenStreetMap) | Which countries' lists you need |
 | Once a day, or when you tap App update | GitHub | Nothing about you |
+| On Wi-Fi: the first time, then about monthly | GitHub | Nothing about you. It downloads the speed limits for the whole UK (about 15 MB) |
 
 ## Build it yourself
 
@@ -78,11 +80,11 @@ You need JDK 21 and the Android SDK (platform 36).
 
 Without a `keystore.properties` the release is unsigned; use `assembleDebug` to try it on your phone. Your own build has a different signature, so it can't update over the official one.
 
-`tools/build_cameras.py` makes new camera lists, `tools/simulate.py` drives a road on the emulator.
+`tools/build_cameras.py` makes new camera lists, `tools/build_limits.py` the UK speed limit file (needs `pip install osmium`), `tools/simulate.py` drives a road on the emulator.
 
 ## Credits
 
-- Camera and road data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the [ODbL](https://opendatacommons.org/licenses/odbl/). The files `app/src/main/assets/cameras_*.tsv` are made from it and are under the ODbL too. A camera missing or wrong? Fix it on OpenStreetMap and everyone gets it.
+- Camera and road data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the [ODbL](https://opendatacommons.org/licenses/odbl/). The files `app/src/main/assets/cameras_*.tsv` are made from it and are under the ODbL too, as is the speed limit file (from [Geofabrik](https://download.geofabrik.de)'s UK extract). A camera missing or wrong? Fix it on OpenStreetMap and everyone gets it.
 - Borders: [Natural Earth](https://www.naturalearthdata.com), public domain.
 - Routes: [OSRM](https://project-osrm.org).
 - Font licence: `app/src/main/assets/font-licence.txt`.

@@ -2,6 +2,7 @@
 
 ## 0.5.0
 
+- UK speed limits: the limit of the road you are on, where the map has one, and "slow down" on screen when you are over it. The app downloads the file once on Wi-Fi, renews it about monthly, and looks it up on the phone.
 - Menu, Start with car: the radar starts when the phone connects to your car's Bluetooth.
 - Fewer warnings for cameras watching the other direction, where the map says which way they face.
 - Mark a saved camera as a van spot, in My cameras.
