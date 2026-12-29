@@ -41,7 +41,7 @@ class MainActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.setDecorFitsSystemWindows(false)
         hud = HudView(this)
-        bar = LinearLayout(this).apply { val p = dp(8); setPadding(p, p, p, p) }
+        bar = LinearLayout(this).apply { val p = dp(8); setPadding(p, p, p, p); isBaselineAligned = false }
         routeButton = button("ROUTE") { if (Hub.destination == null) askRoute() else endRoute() }
         voiceButton = button("SOUND ON") { radar()?.let { it.toggleVoice(); labels() } }
         addButton = button("+ CAMERA") { addOrUndo() }
@@ -118,6 +118,7 @@ class MainActivity : Activity() {
     private fun button(label: String, tap: () -> Unit) = Button(this, null, 0, 0).apply {
         text = label
         gravity = Gravity.CENTER
+        setPadding(dp(4), 0, dp(4), 0)
         textSize = 14f
         typeface = resources.getFont(R.font.atkinson_bold)
         setTextColor(0xffe6eef0.toInt())
