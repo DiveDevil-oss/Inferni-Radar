@@ -51,6 +51,8 @@ class RadarService : Service() {
     private var checkedAt = 0L
     private var nowhere = 0
     private lateinit var tracker: ZoneTracker
+    private var limits: Limits? = null
+    private var roads: LimitTracker? = null
     private var stale = false
     lateinit var mine: MyCameras
         private set
@@ -83,6 +85,8 @@ class RadarService : Service() {
         take(loaded.filter(mine::wanted).map { Updater.load(this, it) })
         enter(mine.lastCountry, false)
         Updater.schedule(this)
+        openLimits()
+        fetchLimits()
         speaker = Speaker(this).also { it.on = mine.voice }
         locations = getSystemService(LocationManager::class.java)
         getSystemService(NotificationManager::class.java).createNotificationChannel(
@@ -178,9 +182,34 @@ class RadarService : Service() {
         }
     }
 
+    /** Reads the speed limit file again, after a download. */
+    fun openLimits() {
+        limits?.close()
+        limits = LimitsData.open(this)
+        roads = limits?.let(::LimitTracker)
+        Hub.limitsDate = limits?.date.orEmpty()
+    }
+
+    private fun fetchLimits() = updates.execute {
+        val new = runCatching { LimitsData.fetch(this) }.onFailure { Log.w("Radar", "speed limits failed", it) }.getOrDefault(false)
+        if (new) main.post { if (live === this) openLimits() }
+    }
+
+    /** UK only. A damaged file is dropped, and a new one comes on the next Wi-Fi. */
+    private fun roadLimit(fix: Fix): Int {
+        if (Hub.country != Country.GB) return 0
+        return runCatching { roads?.update(fix) ?: 0 }.getOrElse {
+            Log.w("Radar", "bad speed limit file", it)
+            LimitsData.file(this).delete()
+            openLimits()
+            0
+        }
+    }
+
     /** Updates now, because the driver asked. */
     fun updateNow() {
         Hub.say("Updating cameras")
+        fetchLimits()
         updates.execute {
             val r = runCatching { Updater.fetchAll(this) }
             main.post {
@@ -251,6 +280,8 @@ class RadarService : Service() {
                 Hub.gpsOk = false
                 Hub.picture = null
                 Hub.zone = null
+                Hub.roadLimit = 0
+                roads?.reset()
                 speaker.say("G P S lost. No camera warnings.")
                 notify("GPS lost: no warnings")
             }
@@ -277,6 +308,7 @@ class RadarService : Service() {
             })
         }
         if (Hub.off != null && demo == null) {
+            Hub.roadLimit = 0
             notify(Hub.off + ": warnings off")
             return
         }
@@ -285,6 +317,7 @@ class RadarService : Service() {
         val zone = tracker.update(fix, now / 1000.0)
         Hub.zone = zone
         Hub.near = engine.near(fix.lat, fix.lon, 2500.0)
+        Hub.roadLimit = roadLimit(fix)
         engine.route?.let { r -> Hub.line = r.points.filter { distance(fix.lat, fix.lon, it.lat, it.lon) < 3000 } }
 
         for (a in p.alerts) Log.i("Radar", "${a.stage} ${a.camera.kind} ${a.camera.name} ${a.metres.roundToInt()} m")
@@ -302,12 +335,12 @@ class RadarService : Service() {
         } else if (alert != null) {
             val c = alert.camera
             val limit = if (c.limit > 0) " Limit ${c.limit}." else ""
-            val slow = if (tooFast(fix, c)) " Slow down." else ""
+            val slow = if (tooFast(fix, c, Hub.roadLimit)) " Slow down." else ""
             speaker.say(if (alert.stage == Stage.AHEAD) "${c.kind.spoken} in ${distanceText(alert.metres, Hub.metric, true)}.$limit$slow"
                 else "${c.kind.spoken} now.$limit$slow")
         } else if (p.alerts.isNotEmpty() && p.threat == null) speaker.beep(false)
         val t = p.threat
-        if (t != null && alert == null && event == null && !(zone != null && t.camera.kind == Kind.AVERAGE) && tooFast(fix, t.camera) && now - lastBeep > 3000) {
+        if (t != null && alert == null && event == null && !(zone != null && t.camera.kind == Kind.AVERAGE) && tooFast(fix, t.camera, Hub.roadLimit) && now - lastBeep > 3000) {
             lastBeep = now
             speaker.beep(true)
         }
@@ -429,6 +462,8 @@ class RadarService : Service() {
         engine = Engine(known + mine.all)
         tracker = ZoneTracker(zones)
         Hub.zone = null
+        Hub.roadLimit = 0
+        roads?.reset()
         beforeDemo?.let { enter(it, false) }
         beforeDemo = null
         Hub.demo = false; Hub.gpsOk = false; Hub.fix = null; Hub.picture = null; Hub.near = emptyList()
@@ -461,13 +496,17 @@ class RadarService : Service() {
         updates.shutdownNow()
         speaker.close()
         wake?.takeIf { it.isHeld }?.release()
+        limits?.close()
         live = null
         Hub.clear()
         super.onDestroy()
     }
 }
 
-fun tooFast(f: Fix, c: Camera) = c.limit > 0 && f.speed > (c.limit + 1) * speedUnit(c.metric)
+fun tooFast(f: Fix, limit: Int, metric: Boolean) = limit > 0 && f.speed > (limit + 1) * speedUnit(metric)
+
+/** By the camera's own limit, or the road's when the map gives the camera none. The road's is only known in the UK. */
+fun tooFast(f: Fix, c: Camera, road: Int = 0) = if (c.limit > 0) tooFast(f, c.limit, c.metric) else tooFast(f, road, false)
 
 /** What to do about an average that is too high. Never suggests a speed over the limit. */
 fun holdText(z: ZoneState, spoken: Boolean = false): String {

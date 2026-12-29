@@ -6,6 +6,7 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
+import android.net.ConnectivityManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -87,6 +88,10 @@ object Updater {
 
     fun schedule(c: Context) {
         val jobs = c.getSystemService(JobScheduler::class.java)
+        // Looks daily whether the speed limit file is missing or a month old.
+        if (jobs.getPendingJob(2) == null) jobs.schedule(JobInfo.Builder(2, ComponentName(c, LimitsJob::class.java))
+            .setPeriodic(86400_000L).setRequiredNetworkType(JobInfo.NETWORK_TYPE_UNMETERED)
+            .setRequiresBatteryNotLow(true).setPersisted(true).build())
         if (jobs.getPendingJob(1) != null) return
         jobs.schedule(JobInfo.Builder(1, ComponentName(c, UpdateJob::class.java))
             .setPeriodic(7 * 86400_000L).setRequiredNetworkType(JobInfo.NETWORK_TYPE_UNMETERED)
@@ -103,6 +108,77 @@ class UpdateJob : JobService() {
             Handler(Looper.getMainLooper()).post {
                 if (r.isSuccess) RadarService.live?.reload()
                 jobFinished(p, r.isFailure)
+            }
+        }
+        return true
+    }
+    override fun onStopJob(p: JobParameters) = true
+}
+
+/** The UK speed limit file, from GitHub. The whole country at once, so the position is never sent. */
+object LimitsData {
+    private const val MAX = 80_000_000L
+    private const val MONTH = 30 * 86400_000L
+    private val busy = ReentrantLock()
+
+    fun file(c: Context) = File(c.filesDir, "limits-gb.bin")
+
+    /** Null when there is no file yet, or it is damaged. */
+    fun open(c: Context): Limits? = file(c).takeIf { it.exists() }?.let { f ->
+        runCatching { Limits(f) }.onFailure { Log.w("Radar", "bad speed limit file", it); f.delete() }.getOrNull()
+    }
+
+    /** Only on Wi-Fi, and only when there is none or it is a month old. True when a new one was saved. */
+    fun fetch(context: Context): Boolean {
+        val target = file(context)
+        val age = System.currentTimeMillis() - target.lastModified()
+        if (!MyCameras(context).wanted(Country.GB) || (target.exists() && age in 0 until MONTH)) return false
+        if (context.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered) return false
+        if (!busy.tryLock()) return false
+        val part = File(context.filesDir, "limits.part")
+        try {
+            val h = URL(BuildConfig.LIMITS).openConnection() as HttpURLConnection
+            try {
+                h.connectTimeout = 15000; h.readTimeout = 60000
+                h.setRequestProperty("User-Agent", AGENT)
+                if (h.responseCode != 200) throw IOException("server answered ${h.responseCode}")
+                h.inputStream.use { from ->
+                    part.outputStream().use { to ->
+                        val b = ByteArray(1 shl 16)
+                        var size = 0L
+                        while (true) {
+                            val n = from.read(b)
+                            if (n < 0) break
+                            size += n
+                            if (size > MAX) throw IOException("file too big")
+                            to.write(b, 0, n)
+                        }
+                    }
+                }
+            } finally { h.disconnect() }
+            val got = Limits(part).use { it.verify(); it.date to it.roads }
+            val old = open(context)?.use { it.date to it.roads }
+            if (old != null && got.first <= old.first) { target.setLastModified(System.currentTimeMillis()); return false }
+            // As with cameras: a file that suddenly shrinks is a fault, not roads being removed.
+            if (old != null && got.second < old.second * .9) throw IOException("only ${got.second} roads, had ${old.second}")
+            if (!part.renameTo(target)) throw IOException("could not save the speed limits")
+            Log.i("Radar", "LIMITS ${got.second} roads, ${got.first}")
+            return true
+        } finally {
+            part.delete()
+            busy.unlock()
+        }
+    }
+}
+
+class LimitsJob : JobService() {
+    override fun onStartJob(p: JobParameters): Boolean {
+        thread {
+            val r = runCatching { LimitsData.fetch(this) }
+            r.onFailure { Log.w("Radar", "speed limits failed", it) }
+            Handler(Looper.getMainLooper()).post {
+                if (r.getOrDefault(false)) RadarService.live?.openLimits()
+                jobFinished(p, false) // tomorrow is soon enough to try again
             }
         }
         return true

@@ -12,6 +12,10 @@ object Hub {
     var fixAt = 0L
     var picture: Picture? = null
     var zone: ZoneState? = null
+    /** Limit of the road being driven, in mph. 0 = not known. */
+    var roadLimit = 0
+    /** Date of the speed limit file, or empty before it is downloaded. */
+    var limitsDate = ""
     var country: Country? = null
     /** False in a country, or at sea, where the app has no camera list. */
     var covered = true
@@ -29,11 +33,14 @@ object Hub {
 
     val metric get() = country?.metric ?: false
 
+    /** A camera's or an average zone's own limit comes first, then the road's. 0 = show nothing. */
+    val limit get() = picture?.threat?.camera?.limit?.takeIf { it > 0 } ?: zone?.zone?.limit?.takeIf { it > 0 } ?: roadLimit
+
     fun say(text: String) { message = text; messageAt = SystemClock.elapsedRealtime() }
     fun currentMessage() = message?.takeIf { SystemClock.elapsedRealtime() - messageAt < 5000 }
 
     fun clear() {
-        running = false; demo = false; gpsOk = false; fix = null; picture = null; zone = null; covered = true
+        running = false; demo = false; gpsOk = false; fix = null; picture = null; zone = null; roadLimit = 0; covered = true
         destination = null; near = emptyList(); line = emptyList()
     }
 }

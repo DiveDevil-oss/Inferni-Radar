@@ -72,7 +72,7 @@ class HudView(context: Context) : View(context) {
         val threat = Hub.picture?.threat
         val mph = (fix?.speed ?: 0.0) / speedUnit(Hub.metric)
         val zone = Hub.zone
-        val over = if (zone != null && (threat == null || threat.camera.kind == Kind.AVERAGE)) mph > zone.zone.limit + 1 || zone.holdTo != null else threat != null && fix != null && tooFast(fix, threat.camera)
+        val over = if (zone != null && (threat == null || threat.camera.kind == Kind.AVERAGE)) mph > zone.zone.limit + 1 || zone.holdTo != null else fix != null && Hub.gpsOk && if (threat != null && threat.camera.limit > 0) tooFast(fix, threat.camera) else tooFast(fix, Hub.limit, Hub.metric)
         heat += ((if (over) 1f else if (threat == null) 0f else .45f) - heat) * min(1f, dt * 3)
         sweep = (sweep + dt * (if (threat != null) 200 else 110)) % 360
         fix?.heading?.let { turn += (((it - turn) % 360 + 540) % 360 - 180) * min(1f, dt * 4) }
@@ -294,7 +294,7 @@ class HudView(context: Context) : View(context) {
         text(c, s, l, b - h * .14f, h * (if (s.length > 2) .68f else .98f), if (over) EMBER else TEXT, bold)
         val x = l + txt.measureText(s) + 10 * d
         text(c, if (Hub.metric) "KM/H" else "MPH", x, b - h * .14f, h * .22f, DIM, bold)
-        val limit = Hub.picture?.threat?.camera?.limit?.takeIf { it > 0 } ?: Hub.zone?.zone?.limit ?: 0
+        val limit = Hub.limit
         if (limit > 0) {
             val q = h * .42f
             val cx = r - q

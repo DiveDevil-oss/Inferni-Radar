@@ -17,6 +17,8 @@ android {
         versionCode = 5
         versionName = "0.5.0"
         buildConfigField("String", "RELEASES", "\"https://api.github.com/repos/DiveDevil-oss/Inferni-Radar/releases/latest\"")
+        // A pre-release with a fixed tag, so the app never takes it for a new version of itself.
+        buildConfigField("String", "LIMITS", "\"https://github.com/DiveDevil-oss/Inferni-Radar/releases/download/speed-limits/limits-gb.bin\"")
     }
     if (keys.isNotEmpty()) signingConfigs.create("own") {
         storeFile = file(keys.getProperty("file"))
@@ -29,6 +31,7 @@ android {
     buildTypes.getByName("debug") {
         signingConfigs.findByName("own")?.let { signingConfig = it }
         (project.findProperty("releasesUrl") as String?)?.let { buildConfigField("String", "RELEASES", "\"$it\"") }
+        (project.findProperty("limitsUrl") as String?)?.let { buildConfigField("String", "LIMITS", "\"$it\"") }
     }
     buildTypes.getByName("release") { signingConfig = signingConfigs.findByName("own") }
     compileOptions {

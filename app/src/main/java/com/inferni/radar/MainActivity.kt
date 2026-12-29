@@ -298,8 +298,11 @@ class MainActivity : Activity() {
 
     private fun about() = AlertDialog.Builder(this).setTitle("Inferni Radar ${packageManager.getPackageInfo(packageName, 0).versionName}")
         .setMessage("${Hub.cameraCount} camera sites and ${Hub.zoneCount} average speed stretches loaded, for where you are now. List from ${Hub.dataDate}. The UK and countries you visit update weekly on Wi-Fi.\n\n" +
+            (if (Hub.limitsDate.isEmpty()) "UK speed limits: not downloaded yet. The app gets them from GitHub on Wi-Fi."
+            else "UK speed limits from ${Hub.limitsDate}, kept on this phone and renewed about monthly on Wi-Fi.") +
+            " A road shows a limit only where the map has one, and it can be wrong or old.\n\n" +
             "It uses GPS and a camera list. It can't sense radar or lasers. Police vans and cameras missing from the list give no warning.\n\nThe average speed is worked out from GPS. It is close, but not the police figure.\n\n" +
-            "Always keep to the limit on the signs.\n\nCamera and route data © OpenStreetMap contributors (ODbL), openstreetmap.org/copyright. Routes by project-osrm.org. Borders from Natural Earth.")
+            "Always keep to the limit on the signs.\n\nCamera, speed limit and route data © OpenStreetMap contributors (ODbL), openstreetmap.org/copyright. Routes by project-osrm.org. Borders from Natural Earth.")
         .setPositiveButton("OK", null).show()
 
     // Leaving the app during a drive keeps a small radar on top of the map app.
