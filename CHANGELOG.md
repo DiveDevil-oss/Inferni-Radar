@@ -1,5 +1,13 @@
 # Changes
 
+## 0.5.0
+
+- Menu, Start with car: the radar starts when the phone connects to your car's Bluetooth.
+- Fewer warnings for cameras watching the other direction, where the map says which way they face.
+- Mark a saved camera as a van spot, in My cameras.
+- Smoother floating radar when you switch to another app.
+- Fixed: buttons cut off at the bottom with large text.
+
 ## 0.4.0
 
 First public version.

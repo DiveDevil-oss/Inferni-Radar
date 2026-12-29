@@ -24,7 +24,8 @@ It speaks up when a speed camera is close or on your route, and works out your a
 - Changes by itself between miles and kilometres at a border.
 - Camera lists are inside the app, so warnings work without internet. They refresh weekly on Wi-Fi.
 - Tells you when there is a new version, and installs it after your yes.
-- Add your own cameras.
+- Add your own cameras, and mark mobile van spots.
+- Can start by itself when the phone connects to your car's Bluetooth. That needs location set to "Allow all the time".
 
 ## Install
 

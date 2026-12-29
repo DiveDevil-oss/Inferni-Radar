@@ -27,6 +27,7 @@ class RadarService : Service() {
     companion object {
         const val STOP = "stop"
         const val DEMO = "demo"
+        const val CAR = "car"
         var live: RadarService? = null
             private set
 
@@ -63,6 +64,9 @@ class RadarService : Service() {
     private var routing = false
     private var lastBeep = 0L
     private var told = false
+    /** True when the car started the radar, so the car may stop it too. */
+    var byCar = false
+        private set
     private var noteText = ""
     private var demo: Iterator<Fix>? = null
     private var beforeDemo: Country? = null
@@ -194,6 +198,7 @@ class RadarService : Service() {
         }
         startForeground(1, note("Watching for cameras"), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
         if (!Hub.running) {
+            byCar = intent?.action == CAR
             Hub.running = true
             wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "radar:drive").also {
                 it.acquire(12 * 3600_000L)
@@ -381,6 +386,14 @@ class RadarService : Service() {
     }
 
     fun forget(c: Camera) { mine.remove(c); engine.remove(c) }
+
+    /** Marks a saved camera as a place where vans park, or back again. */
+    fun setVan(c: Camera, van: Boolean) {
+        forget(c)
+        val n = Camera(c.lat, c.lon, if (van) Kind.VAN else Kind.MINE, c.limit, c.roads, c.name)
+        mine.add(n)
+        engine.add(n)
+    }
 
     private fun startDemo() {
         clearRoute()

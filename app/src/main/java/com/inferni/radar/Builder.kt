@@ -10,7 +10,7 @@ class Builder private constructor(private val metric: Boolean) {
     private class Member(val type: String, val ref: Long, val role: String)
     private class Relation(val tags: Map<String, String>, val members: List<Member>)
     private class Cam(val lat: Double, val lon: Double, val kind: Kind, val limit: Int, val roads: MutableList<Double>,
-        val name: String, val paths: MutableList<List<Point>>)
+        val name: String, val paths: MutableList<List<Point>>, val heads: MutableList<Double>)
 
     private val nodes = LinkedHashMap<Long, Node>()
     private val ways = LinkedHashMap<Long, Way>()
@@ -107,6 +107,17 @@ class Builder private constructor(private val metric: Boolean) {
             }
         }
 
+        // Where the watched traffic comes from, for cameras where every speed or light relation says so.
+        val froms = HashMap<Long, MutableList<Node>>()
+        val unsure = HashSet<Long>()
+        for (r in relations) {
+            if (r.tags["enforcement"] !in listOf("maxspeed", "traffic_signals;maxspeed", "traffic_signals", "red_light_camera")) continue
+            val from = r.members.filter { it.role == "from" && it.type == "node" }.mapNotNull { nodes[it.ref] }
+            for (m in r.members) if (m.type == "node" && m.role == "device") {
+                if (from.isEmpty()) unsure += m.ref else froms.getOrPut(m.ref) { ArrayList() }.addAll(from)
+            }
+        }
+
         val grid = HashMap<Long, MutableSet<Way>>()
         val joins = HashMap<Long, MutableList<Pair<Way, Int>>>()
         for (w in ways.values) for (i in w.lat.indices) {
@@ -134,16 +145,31 @@ class Builder private constructor(private val metric: Boolean) {
             // The other side of a dual carriageway counts too.
             val paths = near.filter { c -> c in close || roadAngle(c.heading, close[0].heading) < 20 }.take(4)
                 .flatMap { listOfNotNull(approach(it, true, joins), approach(it, false, joins)) }.toMutableList()
+            val heads = ArrayList<Double>()
+            if (id !in unsure && found[id]!!.first != Kind.AVERAGE) for (f in froms[id].orEmpty()) {
+                if (distance(f.lat, f.lon, n.lat, n.lon) < 5) { heads.clear(); break }
+                heads += bearing(Point(f.lat, f.lon), Point(n.lat, n.lon))
+            }
+            if (heads.isNotEmpty() && paths.isNotEmpty()) {
+                // A path runs from the camera back towards the traffic, so it points against the traffic.
+                val watched = paths.filter { p -> heads.any { angle(bearing(p[0], p[1]), it) >= 90 } }
+                // No road fits: the map contradicts itself, so warn both ways rather than not at all.
+                if (watched.isEmpty()) heads.clear() else paths.retainAll(watched.toSet())
+            }
             // Several boxes at one spot are one warning, not several.
             val twin = merged.find { it.kind == what.first && it.limit == limit && it.name == name &&
                 abs(it.lat - n.lat) < .0005 && distance(it.lat, it.lon, n.lat, n.lon) < 40 }
-            if (twin != null) { roads.forEach { b -> if (b !in twin.roads) twin.roads += b } }
-            else merged += Cam(n.lat, n.lon, what.first, limit, roads, name, paths)
+            if (twin != null) {
+                roads.forEach { b -> if (b !in twin.roads) twin.roads += b }
+                twin.paths += paths
+                if (heads.isEmpty() || twin.heads.isEmpty()) twin.heads.clear() else twin.heads += heads
+            } else merged += Cam(n.lat, n.lon, what.first, limit, roads, name, paths, heads)
         }
         return merged.sortedWith(compareBy({ it.lat }, { it.lon })).map { c ->
             String.format(java.util.Locale.US, "%.6f\t%.6f\t", c.lat, c.lon) + "${c.kind.ordinal}\t${c.limit}\t" +
                 c.roads.joinToString(",") { it.roundToInt().toString() } + "\t${c.name}\t" +
-                c.paths.joinToString("|") { encode(it, c.lat, c.lon) }
+                c.paths.map { encode(it, c.lat, c.lon) }.distinct().joinToString("|") +
+                (if (c.heads.isEmpty()) "" else "\t" + c.heads.map { it.roundToInt() % 360 }.distinct().joinToString(","))
         }
     }
 

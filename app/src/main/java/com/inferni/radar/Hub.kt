@@ -70,6 +70,11 @@ class MyCameras(context: Context) {
         it.law != Law.BANNED && (it == Country.GB || System.currentTimeMillis() - prefs.getLong("seen_${it.name}", 0) < 60 * 86400_000L)
     }
 
+    /** Bluetooth address of the car that starts the radar, or empty. */
+    var car: String
+        get() = prefs.getString("car", "")!!
+        set(v) = prefs.edit().putString("car", v).apply()
+
     var voice: Boolean
         get() = prefs.getBoolean("voice", true)
         set(v) = prefs.edit().putBoolean("voice", v).apply()

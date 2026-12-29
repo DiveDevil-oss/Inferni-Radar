@@ -4,7 +4,7 @@ import kotlin.math.*
 
 /** Everything that decides when to warn. No Android code in here, so it can be tested on its own. */
 enum class Kind(val spoken: String) {
-    FIXED("Speed camera"), AVERAGE("Average speed camera"), RED("Red light camera"), MINE("Your saved camera")
+    FIXED("Speed camera"), AVERAGE("Average speed camera"), RED("Red light camera"), MINE("Your saved camera"), VAN("Mobile camera spot")
 }
 
 class Camera(
@@ -14,6 +14,8 @@ class Camera(
     /** The roads leading to the camera, each from the camera outwards. */
     val paths: List<List<Point>> = emptyList(),
     val metric: Boolean = false,
+    /** Traffic directions the camera watches, 0-359. Empty = not known, so both. */
+    val heads: List<Double> = emptyList(),
 )
 
 class Point(val lat: Double, val lon: Double)
@@ -47,6 +49,9 @@ fun roadAngle(heading: Double, road: Double): Double = angle(heading, road).let 
 fun offset(lat: Double, lon: Double, toLat: Double, toLon: Double): Pair<Double, Double> =
     (toLon - lon) * 111320 * cos(Math.toRadians((lat + toLat) / 2)) to (toLat - lat) * 110540
 
+/** False only when the map says the camera watches the other direction. */
+fun watches(c: Camera, heading: Double) = c.heads.isEmpty() || c.heads.any { angle(heading, it) <= 100 }
+
 fun distance(lat: Double, lon: Double, toLat: Double, toLon: Double): Double =
     offset(lat, lon, toLat, toLon).let { hypot(it.first, it.second) }
 
@@ -54,7 +59,8 @@ fun parseCameras(lines: Sequence<String>, metric: Boolean = false): List<Camera>
     val f = l.split('\t')
     Camera(f[0].toDouble(), f[1].toDouble(), Kind.entries[f[2].toInt()], f[3].toInt(),
         f[4].split(',').filter { it.isNotEmpty() }.map { it.toDouble() }, f[5],
-        f.getOrNull(6).orEmpty().split('|').filter { it.isNotEmpty() }.map { decode(it, f[0].toDouble(), f[1].toDouble()) }, metric)
+        f.getOrNull(6).orEmpty().split('|').filter { it.isNotEmpty() }.map { decode(it, f[0].toDouble(), f[1].toDouble()) }, metric,
+        f.getOrNull(7).orEmpty().split(',').filter { it.isNotEmpty() }.map { it.toDouble() })
 }.toList()
 
 class Route(val points: List<Point>, cameras: Collection<Camera>) {
@@ -74,7 +80,7 @@ class Route(val points: List<Point>, cameras: Collection<Camera>) {
             var at = -1.0
             for (i in 0 until points.size - 1) {
                 val hit = project(c.lat, c.lon, i)
-                if (hit.off < best && (c.roads.isEmpty() || c.roads.any { roadAngle(hit.heading, it) <= 35 })) {
+                if (hit.off < best && watches(c, hit.heading) && (c.roads.isEmpty() || c.roads.any { roadAngle(hit.heading, it) <= 35 })) {
                     best = hit.off; at = hit.along
                 }
             }
@@ -168,6 +174,7 @@ class Engine(cameras: Collection<Camera>) {
     private fun ahead(fix: Fix, c: Camera): Double? {
         val heading = fix.heading ?: return null
         byRoad(fix, heading, c)?.let { return it }
+        if (!watches(c, heading)) return null
         val (e, n) = offset(fix.lat, fix.lon, c.lat, c.lon)
         val h = Math.toRadians(heading)
         val along = e * sin(h) + n * cos(h)

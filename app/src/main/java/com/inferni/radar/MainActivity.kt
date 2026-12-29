@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.PictureInPictureParams
+import android.bluetooth.BluetoothManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
@@ -28,6 +29,8 @@ import android.widget.LinearLayout
 import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
+    private companion object { const val CAR = 2; const val BACKGROUND = 3 }
+
     private lateinit var hud: HudView
     private lateinit var bar: LinearLayout
     private lateinit var root: LinearLayout
@@ -104,11 +107,12 @@ class MainActivity : Activity() {
         }
         Hub.say("Downloading ${v.name}")
         updating = true
+        floating()
         val app = applicationContext
         thread {
             runCatching { AppUpdate.install(app, v) }.onFailure { e ->
                 Log.w("Radar", "app update failed", e)
-                runOnUiThread { updating = false; Hub.say("Update failed. Nothing changed.") }
+                runOnUiThread { updating = false; floating(); Hub.say("Update failed. Nothing changed.") }
             }
         }
     }
@@ -134,6 +138,7 @@ class MainActivity : Activity() {
 
     private fun labels() {
         if (!::routeButton.isInitialized) return
+        floating()
         routeButton.text = if (Hub.demo) "END DEMO" else if (Hub.destination == null) "ROUTE" else "END ROUTE"
         voiceButton.text = if (RadarService.live?.mine?.voice != false) "SOUND ON" else "SOUND OFF"
         addButton.text = if (added != null) "UNDO" else "+ CAMERA"
@@ -153,6 +158,8 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(code: Int, names: Array<out String>, results: IntArray) {
         if (names.isEmpty()) return
+        if (code == CAR) { if (results[0] == PackageManager.PERMISSION_GRANTED) startWithCar(); return }
+        if (code == BACKGROUND) return Hub.say(if (results[0] == PackageManager.PERMISSION_GRANTED) "Will start with the car" else "Start with car needs that setting")
         if (allowed()) RadarService.start(this)
         else AlertDialog.Builder(this).setTitle("Location needed")
             .setMessage("The radar can't warn you without your precise location. It stays on this phone unless you set a route.")
@@ -212,7 +219,7 @@ class MainActivity : Activity() {
     }
 
     private fun menu() {
-        val items = if (Hub.running) arrayOf("Demo drive", "My cameras", "Countries", "Update cameras", "App update", "About", "Turn radar off") else arrayOf("Demo drive", "My cameras", "Countries", "Update cameras", "App update", "About", "Turn radar on")
+        val items = if (Hub.running) arrayOf("Demo drive", "My cameras", "Countries", "Update cameras", "App update", "About", "Turn radar off", "Start with car") else arrayOf("Demo drive", "My cameras", "Countries", "Update cameras", "App update", "About", "Turn radar on", "Start with car")
         AlertDialog.Builder(this).setItems(items) { _, i ->
             when (i) {
                 0 -> if (allowed()) RadarService.start(this, RadarService.DEMO) else askPermission()
@@ -222,8 +229,35 @@ class MainActivity : Activity() {
                 4 -> appUpdate(true)
                 5 -> about()
                 6 -> if (Hub.running) stopService(Intent(this, RadarService::class.java)) else radar()
+                7 -> startWithCar()
             }
         }.show()
+    }
+
+    private fun startWithCar() {
+        if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED)
+            return requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), CAR)
+        if (!allowed()) return askPermission()
+        val prefs = MyCameras(this)
+        val paired = getSystemService(BluetoothManager::class.java).adapter?.bondedDevices.orEmpty().sortedBy { it.name.orEmpty() }
+        if (paired.isEmpty()) return Hub.say("Pair the phone with the car first")
+        val names = listOf("Off") + paired.map { it.name ?: it.address }
+        val now = paired.indexOfFirst { it.address == prefs.car } + 1
+        AlertDialog.Builder(this).setTitle("Which one is your car?")
+            .setSingleChoiceItems(names.toTypedArray(), now) { d, i ->
+                prefs.car = if (i == 0) "" else paired[i - 1].address
+                d.dismiss()
+                if (i > 0) allTheTime() else Hub.say("Start with car is off")
+            }.setNegativeButton("Cancel", null).show()
+    }
+
+    /** Android only lets an app that isn't open use GPS with this permission. */
+    private fun allTheTime() {
+        if (checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED) return Hub.say("Will start with the car")
+        AlertDialog.Builder(this).setTitle("One more setting")
+            .setMessage("To start on its own, the radar needs location set to \"Allow all the time\". It still only runs while the radar is on.")
+            .setPositiveButton("Open setting") { _, _ -> requestPermissions(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), BACKGROUND) }
+            .setNegativeButton("Cancel", null).show()
     }
 
     private fun myCameras() {
@@ -231,12 +265,15 @@ class MainActivity : Activity() {
         val list = s.mine.all.toList()
         val here = Hub.fix
         val names = list.mapIndexed { i, c ->
-            "Camera ${i + 1}" + (here?.let { ", " + distanceText(distance(it.lat, it.lon, c.lat, c.lon), Hub.metric) + " away" } ?: "")
+            (if (c.kind == Kind.VAN) "Van spot " else "Camera ") + "${i + 1}" + (here?.let { ", " + distanceText(distance(it.lat, it.lon, c.lat, c.lon), Hub.metric) + " away" } ?: "")
         }
-        AlertDialog.Builder(this).setTitle(if (list.isEmpty()) "No saved cameras yet" else "Tap one to delete it")
+        AlertDialog.Builder(this).setTitle(if (list.isEmpty()) "No saved cameras yet" else "Tap one to change it")
             .setItems(names.toTypedArray()) { _, i ->
-                AlertDialog.Builder(this).setTitle("Delete ${names[i]}?")
-                    .setPositiveButton("Delete") { _, _ -> RadarService.live?.forget(list[i]) }.setNegativeButton("Keep", null).show()
+                val van = list[i].kind == Kind.VAN
+                AlertDialog.Builder(this).setTitle(names[i])
+                    .setPositiveButton("Delete") { _, _ -> RadarService.live?.forget(list[i]) }
+                    .setNeutralButton(if (van) "Normal camera" else "Van spot") { _, _ -> RadarService.live?.setVan(list[i], !van) }
+                    .setNegativeButton("Keep", null).show()
             }.setNegativeButton("Close", null).show()
     }
 
@@ -269,9 +306,10 @@ class MainActivity : Activity() {
     /** Android's own update question must not shrink the app to the floating radar. */
     private var updating = false
 
-    override fun onUserLeaveHint() {
-        if (!updating && Hub.running && Hub.gpsOk && packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE))
-            runCatching { enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(1, 1)).build()) }
+    private fun floating() {
+        if (!packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return
+        runCatching { setPictureInPictureParams(PictureInPictureParams.Builder().setAspectRatio(Rational(1, 1))
+            .setAutoEnterEnabled(!updating && Hub.running && Hub.gpsOk).build()) }
     }
 
     override fun onPictureInPictureModeChanged(small: Boolean, config: Configuration) {
@@ -280,7 +318,7 @@ class MainActivity : Activity() {
         hud.small = small
     }
 
-    override fun onResume() { super.onResume(); updating = false }
+    override fun onResume() { super.onResume(); updating = false; floating() }
     override fun onStart() { super.onStart(); hud.active = true; labels(); appUpdate(false) }
     override fun onStop() { hud.active = false; super.onStop() }
 }

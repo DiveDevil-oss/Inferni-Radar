@@ -5,6 +5,8 @@ Android app (Kotlin, no libraries) that warns about speed cameras in the UK and 
 - `Engine.kt`: all warning logic, no Android in it. `RadarService.kt`: GPS, voice, route. `HudView.kt`: the screen. `MainActivity.kt`: buttons, menu, small floating radar.
 - `Countries.kt`: the 27 EU countries, UK and Switzerland: law, units, borders (`tools/build_borders.py`, Natural Earth). Germany, France and Switzerland are always off and must never have a camera list. "Unclear" countries start off, the driver can turn them on. The law table comes from websites and motoring clubs, 28 Dec 2026, not from the laws themselves.
 - `Builder.kt`: makes the camera list from OpenStreetMap, on the phone (weekly on Wi-Fi, `Updater.kt`) and on the PC (`python tools/build_cameras.py`, then rebuild the app). One code, one query: `res/raw/cameras_query.txt`. One list per country: `assets/cameras_XX.tsv`; the phone updates the UK and countries visited in 60 days. ODbL: keep the credit in About.
+- Camera column 8 is the watched traffic direction, only where OpenStreetMap relations have a "from" point. Unknown means warn both ways.
+- `CarStart.kt`: start with the car's Bluetooth. Needs background location, or Android gives no GPS.
 - `Zones.kt`: average speed zones. Zones with holes in the map data are left out on purpose, a wrong length gives a wrong average.
 - Requests to outside servers say `InferniRadar/<version>` (`AGENT`), because the route server requires a real app name. Never anything about the driver or phone.
 - Build and test: `./gradlew testDebugUnitTest assembleRelease` with JDK 21.

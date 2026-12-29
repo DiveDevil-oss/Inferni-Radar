@@ -14,8 +14,8 @@ android {
         applicationId = "com.inferni.radar"
         minSdk = 31
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.5.0"
         buildConfigField("String", "RELEASES", "\"https://api.github.com/repos/DiveDevil-oss/Inferni-Radar/releases/latest\"")
     }
     if (keys.isNotEmpty()) signingConfigs.create("own") {

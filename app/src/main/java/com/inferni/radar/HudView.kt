@@ -103,7 +103,7 @@ class HudView(context: Context) : View(context) {
             card(c, 16 * d, w - 16 * d, h - speedH - cardH - 8 * d, h - speedH - 8 * d)
             speed(c, 16 * d, w - 16 * d, h - speedH, h, mph, over)
         }
-        val s = "${Hub.running}${Hub.demo}${Hub.destination}"
+        val s = "${Hub.running}${Hub.demo}${Hub.destination}${Hub.gpsOk}"
         if (s != state) { state = s; post { onChange() } }
         // 30 pictures a second is smooth enough and saves battery.
         if (active) postInvalidateDelayed(24)
